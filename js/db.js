@@ -1,4 +1,4 @@
-//db.js –petitesurcouche«promesses»autourd’IndexedDB
+// db.js – petite surcouche « promesses » autour d'IndexedDB
 export const req = (r) =>
   new Promise((ok, ko) => {
     r.onsuccess = () => ok(r.result);
@@ -12,7 +12,7 @@ export const fin = (tx) =>
   });
 export const ouvrirBase = (nom, version, migration) =>
   new Promise((ok, ko) => {
-    constr = indexedDB.open(nom, version);
+    const r = indexedDB.open(nom, version);
     r.onupgradeneeded = (ev) =>
       migration(r.result, ev.oldVersion, r.transaction);
     r.onsuccess = () => ok(r.result);

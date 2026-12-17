@@ -1,9 +1,9 @@
 //sw.js –service workerdeGestÉtu
-const VERSION='v2'; // àchangeràchaquemodification delacoquille
+const VERSION='v3'; // àchangeràchaquemodification delacoquille
 const CACHE='gestetu-${VERSION}';
 const COQUILLE=['./' , 'index.html', 'css/style.css','js/app.js','js/etudiants.js',
 'js/stockage.js', 'donnees.json','manifest.json', 'icons/icon-192.png','icons/icon-512.png',
-'hors-ligne.html'];
+'hors-ligne.html', 'js/db.js'];
 self.addEventListener('install',(ev)=>{
 ev.waitUntil(caches.open(CACHE).then((cache)=>cache.addAll(COQUILLE)));
 });
@@ -17,7 +17,7 @@ ev.waitUntil(caches.keys()
 self.addEventListener('fetch', (ev)=>{
 const req= ev.request;
 if(req.method!=='GET') return;
-if(newURL(req.url).origin !==location.origin) return; //APIdistante:réseauseulement
+if(new URL(req.url).origin !==location.origin) return; //APIdistante:réseauseulement
 if(req.mode ==='navigate') ev.respondWith(reseauDabord(req));
 else if(req.destination==='image') ev.respondWith(perimeRevalide(req));
 else ev.respondWith(cacheDabord(req));
@@ -34,7 +34,7 @@ return(await caches.match(req))?? mettreEnCache(req, await fetch(req));
 //PagesHTML:versionla plus récente si possible, sinon lecache, sinonlapagedesecours
 async function reseauDabord(req){
 try {
-return await mettreEnCache(req,await fetch(req));
+return await mettreEnCache(req, await fetch(req));
 }catch{
 return(await caches.match(req,{ ignoreSearch:true})) ?? caches.match('hors-ligne.html');
 }

@@ -1,30 +1,43 @@
-// Version 1 : localStorage (remplacée par IndexedDB à l’étape 6).
-const CLE = "gestetu-etudiants";
-const lireTout = () => JSON.parse(localStorage.getItem(CLE) ?? "[]");
-const ecrireTout = (liste) => localStorage.setItem(CLE, JSON.stringify(liste));
-
-/** Premier lancement : charge le jeu de données de départ. */
-export async function initialiser() {
-  if (localStorage.getItem(CLE) === null) {
-    const reponse = await fetch("donnees.json");
-    if (!reponse.ok) {
-      throw new Error(`Impossible de charger donnees.json (${reponse.status}).`);
-    }
-    ecrireTout(await reponse.json());
-  }
+//stockage.js–version2:IndexedDB(mêmeinterfacequ’àl’étape2,pluslesnotes)
+import { ouvrirBase, req,fin,lireTout,ecrire,compter, parIndex, importer} from './db.js';
+let db;
+export async function initialiser(){
+db= await ouvrirBase('gestetu',2,(db, ancienne)=>{
+if (ancienne<1){ //version1:les étudiants
+const s=db.createObjectStore('etudiants',{keyPath:'matricule'});
+s.createIndex('par_filiere','filiere');
+s.createIndex('par_nom','nom');
+}
+if (ancienne < 2){ //version2:les notes
+const n=db.createObjectStore('notes',{keyPath:['matricule','matiere']});
+n.createIndex('par_etudiant','matricule');
+}
+});
+if((await compter(db,'etudiants')) === 0){ //reprisedes donnéesde l’étape 2
+const anciens=JSON.parse(localStorage.getItem('gestetu-etudiants')??'null');
+await importer(db,'etudiants',anciens?? await (await fetch('donnees.json')).json());
+localStorage.removeItem('gestetu-etudiants');
+}
 }
 
-export async function tous() {
-  return lireTout();
-}
-
-export async function enregistrer(etudiant) {
-  ecrireTout([
-    ...lireTout().filter((element) => element.matricule !== etudiant.matricule),
-    etudiant,
-  ]);
-}
-
+export const tous=()=> lireTout(db,'etudiants');
+export const enregistrer =(e)=>ecrire(db,'etudiants', e);
+export const notesDe =(matricule)=>parIndex(db, 'notes', 'par_etudiant',matricule);
+export const toutesLesNotes =()=>lireTout(db,'notes');
+export const enregistrerNote =(note) =>ecrire(db, 'notes', note);
+/**Supprimel’étudiantETsesnotesdansuneseuletransaction(toutourien).*/
 export async function supprimer(matricule) {
-  ecrireTout(lireTout().filter((etudiant) => etudiant.matricule !== matricule));
+const tx=db.transaction(['etudiants','notes'],'readwrite');
+tx.objectStore('etudiants').delete(matricule);
+const notes=tx.objectStore('notes');
+for(const cle of await req(notes.index('par_etudiant').getAllKeys(matricule)))notes.delete(cle);
+await fin(tx);
 }
+export async function exporter() {
+return {version:1,etudiants:await tous(),notes:await toutesLesNotes() };
+}
+export async function importerTout(sauvegarde){
+await importer(db,'etudiants', sauvegarde.etudiants);
+await importer(db, 'notes', sauvegarde.notes);
+}
+
